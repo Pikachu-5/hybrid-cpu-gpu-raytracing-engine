@@ -1,0 +1,30 @@
+# CMake & Builds
+/build/
+/build-msvc/
+/out/
+CMakeSettings.json
+
+# Visual Studio & MSVC
+.vs/
+*.user
+*.suo
+*.db
+*.opendb
+*.sln
+*.vcxproj
+*.filters
+*.dir/
+
+# Python Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Ray Tracer Render Outputs
+*.ppm
+/images/test.ppm
+
+# Temporary & Log Files
+*.log
+*.tmp
