@@ -291,7 +291,33 @@ int main() {
             // Present the completed 1080p buffer from last frame's upscale
             // Using advanced YCbCr Hybrid color-preserving upscaling!
             float* out_y = &last_upscale_buf[0 * output_w * output_h];
-            upscaler.ConvertHybridToBGRA(out_y, presentation_buffer.data(), output_w, output_h);
+
+            // The composite is a full 1920x1080 pass (12 bilinear taps plus a
+            // sqrt per pixel) and used to run serially here, which made it -
+            // not the inference - the frame's bottleneck. Rows are independent,
+            // so fan them out over the same pool that renders the tiles.
+            {
+                std::atomic<int> next_band(0);
+                const int band_rows = 16;
+                const int total_bands = (output_h + band_rows - 1) / band_rows;
+                std::vector<std::future<void>> composite_tasks;
+                composite_tasks.reserve(num_threads);
+
+                for (size_t t = 0; t < num_threads; ++t) {
+                    composite_tasks.push_back(pool.Enqueue([&]() {
+                        while (true) {
+                            int band = next_band.fetch_add(1);
+                            if (band >= total_bands) break;
+                            int y0 = band * band_rows;
+                            int y1 = std::min(y0 + band_rows, output_h);
+                            upscaler.ConvertHybridToBGRARows(
+                                out_y, presentation_buffer.data(), output_w, output_h, y0, y1);
+                        }
+                    }));
+                }
+                for (auto& task : composite_tasks) task.get();
+            }
+
             window.Present(presentation_buffer);
         }
 
