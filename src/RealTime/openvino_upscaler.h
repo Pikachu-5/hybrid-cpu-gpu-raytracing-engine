@@ -122,9 +122,13 @@ public:
 
     // Performs bilinear upscaling on the chrominance channels (360p -> 1080p),
     // merges it with the super-resolved high-res Y channel, and outputs gamma-corrected BGRA.
-    void ConvertHybridToBGRA(const float* y_plane_1080p, uint32_t* bgra_out, int width, int height) {
+    // Rows are independent, so this composites the half-open row range [y_begin, y_end)
+    // and callers can split the frame across a thread pool.
+    void ConvertHybridToBGRARows(const float* y_plane_1080p, uint32_t* bgra_out,
+                                 int width, int height, int y_begin, int y_end) {
+        (void)height;
         // High-speed cache-friendly single-pass upscaling and conversion
-        for (int y = 0; y < height; ++y) {
+        for (int y = y_begin; y < y_end; ++y) {
             for (int x = 0; x < width; ++x) {
                 float y_val = 0.0f;
 
@@ -191,6 +195,11 @@ public:
                 bgra_out[y * width + x] = (a << 24) | (r << 16) | (g << 8) | b;
             }
         }
+    }
+
+    // Whole-frame convenience wrapper (single-threaded).
+    void ConvertHybridToBGRA(const float* y_plane_1080p, uint32_t* bgra_out, int width, int height) {
+        ConvertHybridToBGRARows(y_plane_1080p, bgra_out, width, height, 0, height);
     }
 
 private:
