@@ -2,6 +2,12 @@
 
 A high-performance, interactive real-time hybrid C++ ray tracing engine. Based on the fundamental mathematical principles of ray tracing, this engine features a highly-optimized vectorized execution path, a double-buffered rendering pipeline, and a real-time GPU-accelerated neural network upscaling pipeline.
 
+![The interactive viewport: several hundred spheres path-traced at 360p, denoised,
+upscaled 3x to 1080p and converged through temporal accumulation](images/screenshots/realtime-viewport.png)
+
+<sub>The live viewport after flying the camera with `WASD`/`Q`/`E` and letting the
+temporal accumulator converge. Rendered at 360p, upscaled 3x to 1080p.</sub>
+
 ---
 
 ```mermaid
@@ -30,6 +36,22 @@ The engine is built around a highly optimized, double-buffered pipeline designed
 * **Integrated/Discrete GPU (OpenVINO)**: Model inference takes only **~11 ms**! This leaves a generous ~22 ms frame budget for the CPU to render the 360p frame, easily exceeding the **30 FPS minimum target** with zero-copy overhead and no OpenGL/Vulkan APIs required.
 * **CPU Core Execution**: Leverages thread pool task-stealing across performance and efficiency cores to render the primary 360p frame.
 
+### Measured end-to-end
+
+Straight from the telemetry thread on a 20-thread CPU with an integrated GPU,
+in Smooth High-Definition mode at 1080p output:
+
+```
+[Telemetry] Threads: 20 | CPU Render: 14.4ms | GPU Upscale: 3.6ms | Frame: 19.8ms (51 FPS) | Perf: 23.31 MRays/s
+[Telemetry] Threads: 20 | CPU Render: 17.6ms | GPU Upscale: 4.5ms | Frame: 25.0ms (40 FPS) | Perf: 18.01 MRays/s
+```
+
+`GPU Upscale` is the whole present stage - the inference wait *plus* the
+full-frame YCbCr merge - and the merge is spread across the same thread pool
+that renders the tiles. Left serial, that one loop costs ~28 ms per frame on its
+own and caps the engine at roughly 22 FPS; parallelised it costs ~4 ms, which is
+the difference between missing and comfortably clearing the 30 FPS target.
+
 ---
 
 ## ⚡ Architectural Highlights
@@ -52,6 +74,7 @@ The repository is organized as follows:
     - `src/TheNextWeek/` -- Source code for book 2 offline renderer.
     - `src/TheRestOfYourLife/` -- Source code for book 3 offline renderer.
   - `images/` -- Contains reference images and textures (e.g., `earthmap.jpg`).
+    - `images/screenshots/` -- Captures of the running engine used in this README.
   - `tools/` -- Utility tools (like OpenVINO smoke tests).
   - `espcn_3x.onnx` -- High-performance super-resolution model used by OpenVINO.
 
@@ -83,6 +106,27 @@ All runtime OpenVINO and TBB DLL dependencies are copied automatically to the ta
 ```shell
 .\build-msvc\Release\realTimeRayTracer.exe
 ```
+
+---
+
+## 🖼 Gallery
+
+### Interactive viewport, close in
+
+![The viewport parked next to the three feature spheres, showing the glass
+sphere's refraction and the metal sphere's mirrored surroundings](images/screenshots/realtime-closeup.png)
+
+The dielectric, metal and diffuse feature spheres, with the whole sphere field
+reflected in the metal one. This is the 360p render path upscaled 3x, converged
+by the temporal accumulator while the camera is stationary.
+
+### Offline reference renderer
+
+![The In One Weekend final scene rendered offline at 1200x675](images/screenshots/offline-inoneweekend.png)
+
+`src/InOneWeekend` still builds and runs as a plain offline renderer
+(`inOneWeekend.exe > image.ppm`), which is handy as a correctness reference for
+the real-time path's shading.
 
 ---
 
